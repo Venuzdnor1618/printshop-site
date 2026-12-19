@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print your file</title>
+<style>
+  :root {
+    --paper: #f3f5f6;
+    --card: #ffffff;
+    --ink: #15191c;
+    --muted: #5a656c;
+    --line: #d5dbdf;
+    --accent: #0a6fb0;
+    --accent-ink: #ffffff;
+    --ok: #17803d;
+    --bad: #b3261e;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #101315;
+      --card: #1a1f22;
+      --ink: #eef1f3;
+      --muted: #9aa6ad;
+      --line: #2e363b;
+      --accent: #4aa8e6;
+      --accent-ink: #06141d;
+      --ok: #4cc27a;
+      --bad: #ff8a80;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 2px; letter-spacing: -0.01em; }
+  .sub { margin: 0 0 20px; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  h2 { font-size: 1rem; margin: 0 0 10px; }
+  label.field { display: block; margin-bottom: 12px; font-size: 0.9rem; color: var(--muted); }
+  input[type=text], input[type=tel], input[type=number] {
+    display: block; width: 100%; margin-top: 4px; padding: 11px 12px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--paper); color: var(--ink); font: inherit;
+  }
+  input:focus-visible, button:focus-visible, .choice:focus-within {
+    outline: 3px solid var(--accent); outline-offset: 2px;
+  }
+  .drop {
+    display: block; border: 2px dashed var(--line); border-radius: 10px;
+    padding: 22px 12px; text-align: center; cursor: pointer; color: var(--muted);
+  }
+  .drop strong { color: var(--ink); display: block; word-break: break-all; }
+  .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .choice {
+    border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    cursor: pointer; display: block;
+  }
+  .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .choice b { display: block; }
+  .choice span { color: var(--muted); font-size: 0.85rem; }
+  .choice:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .stepper { display: flex; align-items: center; gap: 12px; }
+  .stepper button {
+    width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--paper); color: var(--ink); font-size: 1.4rem; cursor: pointer;
+  }
+  .stepper output { min-width: 32px; text-align: center; font-size: 1.2rem; font-weight: 600; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; }
+  .total .amt { font-size: 2rem; font-weight: 700; }
+  .detail { color: var(--muted); font-size: 0.9rem; margin: 4px 0 0; }
+  .btn {
+    display: block; width: 100%; padding: 14px; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600;
+    cursor: pointer; margin-top: 12px;
+  }
+  .btn.secondary { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .msg { margin: 10px 0 0; font-size: 0.9rem; }
+  .msg.err { color: var(--bad); }
+  .hidden { display: none; }
+  .upi { font-size: 0.9rem; color: var(--muted); margin: 10px 0 0; word-break: break-all; }
+  .done { text-align: center; }
+  .code { font-size: 2.6rem; font-weight: 800; letter-spacing: 0.12em; color: var(--ok); margin: 6px 0; }
+  .banner { background: color-mix(in srgb, var(--bad) 12%, transparent); border: 1px solid var(--bad); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+  .banner.info { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn, .choice { transition: background 0.15s, border-color 0.15s; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="shopName">Print shop</h1>
+  <p class="sub">Upload your file, pay online or at the counter, and we will print it.</p>
+  <div id="banner" class="banner hidden"></div>
+
+  <div id="form">
+    <section class="card">
+      <h2>Your file</h2>
+      <label class="drop" for="file">
+        <strong id="fileName">Tap to choose a file</strong>
+        <span id="fileHint">PDF or photo, up to 20 MB</span>
+        <input id="file" type="file" accept=".pdf,image/*,.doc,.docx,.ppt,.pptx">
+      </label>
+      <div id="manualPages" class="hidden">
+        <label class="field" style="margin-top:12px">
+          Number of pages in this file
+          <input id="pagesInput" type="number" min="1" inputmode="numeric" placeholder="e.g. 12">
+        </label>
+        <p class="detail">Word and PowerPoint pages cannot be counted automatically. Saving your file as PDF is more accurate.</p>
+      </div>
+      <p id="fileMsg" class="msg err hidden"></p>
+    </section>
+
+    <section class="card">
+      <h2>Print type</h2>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="color" value="bw" checked>
+          <b>Black &amp; white</b><span id="bwRate"></span></label>
+        <label class="choice"><input type="radio" name="color" value="color">
+          <b>Colour</b><span id="colorRate"></span></label>
+      </div>
+      <div class="choices" style="margin-top:10px">
+        <label class="choice"><input type="radio" name="sides" value="single" checked>
+          <b>One side</b></label>
+        <label class="choice"><input type="radio" name="sides" value="double">
+          <b>Both sides</b></label>
+      </div>
+      <h2 style="margin-top:16px">Copies</h2>
+      <div class="stepper">
+        <button type="button" id="minus" aria-label="Fewer copies">&minus;</button>
+        <output id="copies">1</output>
+        <button type="button" id="plus" aria-label="More copies">+</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Your details</h2>
+      <label class="field">Name
+        <input id="name" type="text" autocomplete="name" placeholder="Your name">
+      </label>
+      <label class="field" style="margin-bottom:0">Phone number
+        <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number">
+      </label>
+    </section>
+
+    <section class="card">
+      <div class="total">
+        <div>
+          <h2 style="margin:0">Total</h2>
+          <p class="detail" id="breakdown">Choose a file to see the price</p>
+        </div>
+        <div class="amt" id="amount">&#8377;0</div>
+      </div>
+      <div class="choices" id="payChoices" style="margin-top:14px">
+        <label class="choice" id="optOnline"><input type="radio" name="pay" value="online" checked>
+          <b>Pay online</b><span>GPay / UPI</span></label>
+        <label class="choice" id="optCash"><input type="radio" name="pay" value="cash">
+          <b>Pay at counter</b><span>Cash</span></label>
+      </div>
+      <div id="onlineBox">
+        <button class="btn" id="payBtn" type="button" disabled>Pay with GPay</button>
+        <p class="upi">UPI ID: <b id="upiId"></b> &middot; Add this note when paying: <b id="noteCode"></b></p>
+        <div id="afterPay" class="hidden">
+          <p class="detail" style="margin-top:14px">Finished paying in GPay? Tap below to send your file to the shop.</p>
+          <button class="btn secondary" id="sendBtn" type="button">I have paid, send my file</button>
+        </div>
+      </div>
+      <div id="cashBox" class="hidden">
+        <p class="detail" style="margin-top:14px">Send your file now and pay cash at the counter. Printing starts after you pay.</p>
+        <button class="btn" id="cashBtn" type="button" disabled>Send file, pay at counter</button>
+      </div>
+      <p id="sendMsg" class="msg hidden"></p>
+    </section>
+  </div>
+
+  <section id="done" class="card done hidden">
+    <h2>File sent</h2>
+    <div class="code" id="doneCode"></div>
+    <p>Tell this code at the counter. Printing starts once your payment is received.</p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+/* ===== EDIT THESE ===== */
+const CONFIG = {
+  shopName: "Your Shop Name",
+  upiId: "yourname@oksbi",          // brother's GPay UPI ID
+  payeeName: "Your Shop Name",
+  rateBW: 2,                         // rupees per page, black and white
+  rateColor: 8,                      // rupees per page, colour
+  maxMB: 20,
+  supabaseUrl: "https://cozwuuyglnrxpmtxilyc.supabase.co",
+  supabaseKey: "sb_publishable_o8GvGmFUvsLa-x_KQO1YhA_CeY8yfXy",
+  bucket: "files",
+  acceptOrders: true,
+  onlineEnabled: true,
+  cashEnabled: true,
+  notice: ""
+};
+/* The shop owner changes shop name, UPI ID, rates and switches in the owner page.
+   The values above are only used if the settings cannot be loaded. */
+/* ====================== */
+
+const $ = id => document.getElementById(id);
+// Old-style keys (eyJ...) also go in Authorization; new sb_publishable keys go only in apikey.
+function authHeaders() {
+  const h = { apikey: CONFIG.supabaseKey };
+  if (!CONFIG.supabaseKey.startsWith("sb_")) h.Authorization = "Bearer " + CONFIG.supabaseKey;
+  return h;
+}
+const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const orderCode = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+
+let file = null, pages = 0, copies = 1, paidTapped = false;
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+$("shopName").textContent = CONFIG.shopName;
+document.title = "Print at " + CONFIG.shopName;
+$("bwRate").textContent = "\u20B9" + CONFIG.rateBW + " per page";
+$("colorRate").textContent = "\u20B9" + CONFIG.rateColor + " per page";
+$("upiId").textContent = CONFIG.upiId;
+$("noteCode").textContent = orderCode;
+
+const val = name => document.querySelector('input[name="' + name + '"]:checked').value;
+const phoneOk = () => /^\d{10}$/.test($("phone").value.replace(/\D/g, "").slice(-10)) && $("phone").value.replace(/\D/g, "").length >= 10;
+
+function total() {
+  const rate = val("color") === "color" ? CONFIG.rateColor : CONFIG.rateBW;
+  return { rate, amount: pages * copies * rate };
+}
+
+function refresh() {
+  const { rate, amount } = total();
+  $("amount").textContent = "\u20B9" + amount;
+  $("breakdown").textContent = pages > 0
+    ? pages + " pages \u00D7 " + copies + (copies === 1 ? " copy" : " copies") + " \u00D7 \u20B9" + rate
+    : "Choose a file to see the price";
+  const ready = file && pages > 0 && $("name").value.trim().length > 1 && phoneOk();
+  $("payBtn").disabled = !ready || !CONFIG.acceptOrders;
+  $("cashBtn").disabled = !ready || !CONFIG.acceptOrders;
+}
+
+async function onFile(f) {
+  $("fileMsg").classList.add("hidden");
+  $("manualPages").classList.add("hidden");
+  file = null; pages = 0; paidTapped = false;
+  $("afterPay").classList.add("hidden");
+  if (!f) { refresh(); return; }
+  if (f.size > CONFIG.maxMB * 1024 * 1024) {
+    $("fileMsg").textContent = "This file is larger than " + CONFIG.maxMB + " MB. Please choose a smaller file.";
+    $("fileMsg").classList.remove("hidden");
+    refresh(); return;
+  }
+  file = f;
+  $("fileName").textContent = f.name;
+  $("fileHint").textContent = (f.size / 1024 / 1024).toFixed(1) + " MB";
+  const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+  if (isPdf) {
+    try {
+      const doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+      pages = doc.numPages;
+    } catch (e) {
+      $("fileMsg").textContent = "Could not read this PDF. Enter the page count below.";
+      $("fileMsg").classList.remove("hidden");
+      $("manualPages").classList.remove("hidden");
+    }
+  } else if (f.type.startsWith("image/")) {
+    pages = 1;
+  } else {
+    $("manualPages").classList.remove("hidden");
+  }
+  refresh();
+}
+
+$("file").addEventListener("change", e => onFile(e.target.files[0]));
+$("pagesInput").addEventListener("input", e => {
+  pages = Math.max(0, parseInt(e.target.value, 10) || 0);
+  refresh();
+});
+$("minus").addEventListener("click", () => { copies = Math.max(1, copies - 1); $("copies").textContent = copies; refresh(); });
+$("plus").addEventListener("click", () => { copies = Math.min(100, copies + 1); $("copies").textContent = copies; refresh(); });
+["name", "phone"].forEach(id => $(id).addEventListener("input", refresh));
+document.querySelectorAll('input[name="color"], input[name="sides"]').forEach(el => el.addEventListener("change", refresh));
+
+$("payBtn").addEventListener("click", () => {
+  const { amount } = total();
+  const url = "upi://pay?pa=" + encodeURIComponent(CONFIG.upiId) +
+    "&pn=" + encodeURIComponent(CONFIG.payeeName) +
+    "&am=" + amount + "&cu=INR&tn=" + encodeURIComponent("Print " + orderCode);
+  paidTapped = true;
+  $("afterPay").classList.remove("hidden");
+  window.location.href = url;
+});
+
+async function submitOrder(payment) {
+  const msg = $("sendMsg");
+  msg.className = "msg"; msg.textContent = "Sending your file...";
+  $("sendBtn").disabled = true; $("cashBtn").disabled = true;
+  try {
+    const safe = file.name.replace(/[^A-Za-z0-9._-]/g, "_");
+    const path = orderCode + "-" + Date.now() + "-" + safe;
+    const headers = authHeaders();
+
+    const up = await fetch(CONFIG.supabaseUrl + "/storage/v1/object/" + CONFIG.bucket + "/" + path, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": file.type || "application/octet-stream" },
+      body: file
+    });
+    if (!up.ok) throw new Error("upload");
+
+    const { amount } = total();
+    const ins = await fetch(CONFIG.supabaseUrl + "/rest/v1/orders", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        code: orderCode,
+        name: $("name").value.trim(),
+        phone: $("phone").value.replace(/\D/g, "").slice(-10),
+        file_path: path,
+        pages: pages,
+        copies: copies,
+        color: val("color"),
+        sides: val("sides"),
+        amount: amount,
+        payment: payment,
+        status: payment === "cash" ? "cash_pending" : "paid_claimed"
+      })
+    });
+    if (!ins.ok) throw new Error("order");
+
+    $("form").classList.add("hidden");
+    $("doneCode").textContent = orderCode;
+    $("done").classList.remove("hidden");
+    window.scrollTo(0, 0);
+  } catch (e) {
+    msg.className = "msg err";
+    msg.textContent = "Could not send your file. Check your internet and try again.";
+    $("sendBtn").disabled = false; $("cashBtn").disabled = false;
+  }
+}
+$("sendBtn").addEventListener("click", () => submitOrder("online"));
+$("cashBtn").addEventListener("click", () => submitOrder("cash"));
+
+function showPay() {
+  const m = document.querySelector('input[name="pay"]:checked').value;
+  $("onlineBox").classList.toggle("hidden", m !== "online");
+  $("cashBox").classList.toggle("hidden", m !== "cash");
+}
+document.querySelectorAll('input[name="pay"]').forEach(el => el.addEventListener("change", showPay));
+
+function applyConfig() {
+  $("shopName").textContent = CONFIG.shopName;
+  document.title = "Print at " + CONFIG.shopName;
+  $("bwRate").textContent = "\u20B9" + CONFIG.rateBW + " per page";
+  $("colorRate").textContent = "\u20B9" + CONFIG.rateColor + " per page";
+  $("upiId").textContent = CONFIG.upiId;
+  const b = $("banner");
+  if (!CONFIG.acceptOrders) {
+    b.className = "banner";
+    b.textContent = CONFIG.notice || "The shop is not taking online orders right now.";
+  } else if (CONFIG.notice) {
+    b.className = "banner info";
+    b.textContent = CONFIG.notice;
+  } else {
+    b.className = "banner hidden";
+  }
+  $("optOnline").classList.toggle("hidden", !CONFIG.onlineEnabled);
+  $("optCash").classList.toggle("hidden", !CONFIG.cashEnabled);
+  const first = CONFIG.onlineEnabled ? "online" : "cash";
+  document.querySelector('input[name="pay"][value="' + first + '"]').checked = true;
+  showPay();
+  refresh();
+}
+
+async function loadSettings() {
+  try {
+    const r = await fetch(CONFIG.supabaseUrl + "/rest/v1/settings?id=eq.1&select=*", {
+      headers: authHeaders()
+    });
+    const s = (await r.json())[0];
+    if (s) {
+      CONFIG.shopName = s.shop_name ?? CONFIG.shopName;
+      CONFIG.payeeName = s.shop_name ?? CONFIG.payeeName;
+      CONFIG.upiId = s.upi_id ?? CONFIG.upiId;
+      CONFIG.rateBW = s.rate_bw ?? CONFIG.rateBW;
+      CONFIG.rateColor = s.rate_color ?? CONFIG.rateColor;
+      CONFIG.acceptOrders = s.accepting_orders ?? true;
+      CONFIG.onlineEnabled = s.online_enabled ?? true;
+      CONFIG.cashEnabled = s.cash_enabled ?? true;
+      CONFIG.notice = s.notice || "";
+    }
+  } catch (e) { /* keep defaults */ }
+  applyConfig();
+}
+loadSettings();
+</script>
+</body>
+</html>

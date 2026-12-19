@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Shop owner</title>
+<style>
+  :root {
+    --paper: #f3f5f6; --card: #ffffff; --ink: #15191c; --muted: #5a656c; --line: #d5dbdf;
+    --accent: #0a6fb0; --accent-ink: #ffffff; --ok: #17803d; --warn: #9a5b00; --bad: #b3261e;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #101315; --card: #1a1f22; --ink: #eef1f3; --muted: #9aa6ad; --line: #2e363b;
+      --accent: #4aa8e6; --accent-ink: #06141d; --ok: #4cc27a; --warn: #f0b04a; --bad: #ff8a80;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 14px 60px; }
+  h1 { font-size: 1.4rem; margin: 6px 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  label.field { display: block; margin-bottom: 12px; font-size: 0.9rem; color: var(--muted); }
+  input[type=text], input[type=email], input[type=password], input[type=number], textarea {
+    display: block; width: 100%; margin-top: 4px; padding: 11px 12px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit;
+  }
+  input:focus-visible, button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .btn { padding: 11px 14px; border: 0; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+  .btn.danger { background: transparent; color: var(--bad); border: 2px solid var(--bad); }
+  .btn.full { width: 100%; }
+  .btn:disabled { opacity: 0.45; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .tabs button { flex: 1; }
+  .tabs .on { background: var(--accent); color: var(--accent-ink); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .row .btn { flex: 1 1 auto; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .code { font-size: 1.5rem; font-weight: 800; letter-spacing: 0.1em; }
+  .amt { font-size: 1.3rem; font-weight: 700; }
+  .meta { color: var(--muted); font-size: 0.9rem; margin: 2px 0; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; border: 1px solid currentColor; }
+  .tag.wait { color: var(--warn); } .tag.paid { color: var(--ok); } .tag.done { color: var(--muted); }
+  .switch { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .switch input { width: 24px; height: 24px; }
+  .msg { font-size: 0.9rem; margin: 8px 0 0; } .err { color: var(--bad); } .okc { color: var(--ok); }
+  .hidden { display: none; }
+  select { padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; width: 100%; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="loginView">
+    <h1>Shop owner login</h1>
+    <section class="card">
+      <label class="field">Email <input id="email" type="email" autocomplete="username"></label>
+      <label class="field">Password <input id="password" type="password" autocomplete="current-password"></label>
+      <button class="btn full" id="loginBtn" type="button">Log in</button>
+      <p id="loginMsg" class="msg err hidden"></p>
+    </section>
+  </div>
+
+  <div id="appView" class="hidden">
+    <div class="top"><h1 id="title">Shop owner</h1><button class="btn ghost" id="logoutBtn" type="button">Log out</button></div>
+    <div class="tabs">
+      <button class="btn ghost on" id="tabOrders" type="button">Orders</button>
+      <button class="btn ghost" id="tabSettings" type="button">Prices &amp; settings</button>
+    </div>
+
+    <div id="ordersView">
+      <select id="filter" aria-label="Show orders">
+        <option value="active">Waiting to print</option>
+        <option value="done">Printed</option>
+        <option value="all">All orders</option>
+      </select>
+      <div id="list"></div>
+      <p id="empty" class="meta hidden">No orders here yet.</p>
+    </div>
+
+    <div id="settingsView" class="hidden">
+      <section class="card">
+        <label class="field">Shop name <input id="sName" type="text"></label>
+        <label class="field">GPay / UPI ID <input id="sUpi" type="text" autocapitalize="none"></label>
+        <label class="field">Black &amp; white price per page (&#8377;) <input id="sBw" type="number" min="0" inputmode="numeric"></label>
+        <label class="field">Colour price per page (&#8377;) <input id="sColor" type="number" min="0" inputmode="numeric"></label>
+        <label class="field">Notice shown to customers (optional)
+          <textarea id="sNotice" rows="2" placeholder="e.g. Closed on Sunday"></textarea></label>
+        <div class="switch"><span>Taking orders</span><input id="sAccept" type="checkbox"></div>
+        <div class="switch"><span>Allow online payment (GPay)</span><input id="sOnline" type="checkbox"></div>
+        <div class="switch"><span>Allow cash at counter</span><input id="sCash" type="checkbox"></div>
+        <button class="btn full" id="saveBtn" type="button" style="margin-top:12px">Save changes</button>
+        <p id="saveMsg" class="msg hidden"></p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ===== EDIT THESE (same two values as index.html) ===== */
+const URL_ = "https://cozwuuyglnrxpmtxilyc.supabase.co";
+const KEY = "sb_publishable_o8GvGmFUvsLa-x_KQO1YhA_CeY8yfXy";
+const BUCKET = "files";
+/* ====================================================== */
+
+const $ = id => document.getElementById(id);
+let session = JSON.parse(localStorage.getItem("shop_session") || "null");
+let orders = [], timer = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+/* ---------- auth ---------- */
+function saveSession(j) {
+  session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Math.floor(Date.now() / 1000) + j.expires_in };
+  localStorage.setItem("shop_session", JSON.stringify(session));
+}
+async function tokenCall(grant, body) {
+  return fetch(URL_ + "/auth/v1/token?grant_type=" + grant, {
+    method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+}
+async function ensureFresh() {
+  if (!session) return false;
+  if (session.expires_at - 60 > Date.now() / 1000) return true;
+  const r = await tokenCall("refresh_token", { refresh_token: session.refresh_token });
+  if (!r.ok) return false;
+  saveSession(await r.json());
+  return true;
+}
+async function api(path, opts = {}) {
+  if (!(await ensureFresh())) { logout(); throw new Error("session"); }
+  return fetch(URL_ + path, {
+    ...opts,
+    headers: { apikey: KEY, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json", ...(opts.headers || {}) }
+  });
+}
+function logout() {
+  localStorage.removeItem("shop_session"); session = null;
+  clearInterval(timer);
+  $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden");
+}
+$("loginBtn").addEventListener("click", async () => {
+  const m = $("loginMsg"); m.classList.add("hidden");
+  const r = await tokenCall("password", { email: $("email").value.trim(), password: $("password").value });
+  if (!r.ok) { m.textContent = "Wrong email or password."; m.classList.remove("hidden"); return; }
+  saveSession(await r.json()); start();
+});
+$("logoutBtn").addEventListener("click", logout);
+
+/* ---------- tabs ---------- */
+function tab(which) {
+  $("ordersView").classList.toggle("hidden", which !== "orders");
+  $("settingsView").classList.toggle("hidden", which !== "settings");
+  $("tabOrders").classList.toggle("on", which === "orders");
+  $("tabSettings").classList.toggle("on", which === "settings");
+}
+$("tabOrders").addEventListener("click", () => tab("orders"));
+$("tabSettings").addEventListener("click", () => tab("settings"));
+
+/* ---------- orders ---------- */
+const LABEL = {
+  cash_pending: ["Cash at counter, not paid yet", "wait"],
+  paid_claimed: ["Says paid on GPay, check GPay", "wait"],
+  paid: ["Paid, ready to print", "paid"],
+  printed: ["Printed", "done"]
+};
+async function loadOrders() {
+  try {
+    const r = await api("/rest/v1/orders?select=*&order=created_at.desc&limit=100");
+    if (r.ok) { orders = await r.json(); render(); }
+  } catch (e) { /* logged out */ }
+}
+function render() {
+  const f = $("filter").value;
+  const list = orders.filter(o => f === "all" ? true : f === "done" ? o.status === "printed" : o.status !== "printed");
+  const box = $("list"); box.textContent = "";
+  $("empty").classList.toggle("hidden", list.length > 0);
+  const waiting = orders.filter(o => o.status !== "printed").length;
+  $("title").textContent = waiting ? "Orders (" + waiting + ")" : "Shop owner";
+  list.forEach(o => {
+    const c = el("section", "card");
+    const top = el("div", "top");
+    top.append(el("div", "code", o.code), el("div", "amt", "\u20B9" + o.amount));
+    const [txt, cls] = LABEL[o.status] || [o.status, "wait"];
+    const tag = el("span", "tag " + cls, txt);
+    c.append(top, tag,
+      el("p", "meta", o.name + " \u00B7 " + o.phone),
+      el("p", "meta", o.pages + " pages \u00D7 " + o.copies + " \u00B7 " + (o.color === "color" ? "Colour" : "Black & white") + " \u00B7 " + (o.sides === "double" ? "Both sides" : "One side")),
+      el("p", "meta", new Date(o.created_at).toLocaleString()));
+    const row = el("div", "row");
+    const open = el("button", "btn ghost", "Open file"); open.type = "button";
+    open.addEventListener("click", () => openFile(o));
+    row.append(open);
+    if (o.status === "cash_pending" || o.status === "paid_claimed") {
+      const b = el("button", "btn", o.status === "cash_pending" ? "Cash received" : "GPay received"); b.type = "button";
+      b.addEventListener("click", () => setStatus(o, "paid")); row.append(b);
+    } else if (o.status === "paid") {
+      const b = el("button", "btn", "Mark printed"); b.type = "button";
+      b.addEventListener("click", () => setStatus(o, "printed")); row.append(b);
+    }
+    const del = el("button", "btn danger", "Delete"); del.type = "button";
+    del.addEventListener("click", () => remove(o)); row.append(del);
+    c.append(row); box.append(c);
+  });
+}
+$("filter").addEventListener("change", render);
+
+async function setStatus(o, status) {
+  await api("/rest/v1/orders?id=eq." + o.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status }) });
+  loadOrders();
+}
+async function openFile(o) {
+  const w = window.open("", "_blank");
+  const r = await api("/storage/v1/object/sign/" + BUCKET + "/" + o.file_path, { method: "POST", body: JSON.stringify({ expiresIn: 600 }) });
+  if (!r.ok) { if (w) w.close(); alert("Could not open this file."); return; }
+  const j = await r.json();
+  const url = URL_ + "/storage/v1" + j.signedURL;
+  if (w) w.location = url; else window.location = url;
+}
+async function remove(o) {
+  if (!confirm("Delete order " + o.code + " and its file?")) return;
+  await api("/storage/v1/object/" + BUCKET + "/" + o.file_path, { method: "DELETE" });
+  await api("/rest/v1/orders?id=eq." + o.id, { method: "DELETE" });
+  loadOrders();
+}
+
+/* ---------- settings ---------- */
+async function loadSettings() {
+  const r = await api("/rest/v1/settings?id=eq.1&select=*");
+  const s = (await r.json())[0]; if (!s) return;
+  $("sName").value = s.shop_name || ""; $("sUpi").value = s.upi_id || "";
+  $("sBw").value = s.rate_bw; $("sColor").value = s.rate_color; $("sNotice").value = s.notice || "";
+  $("sAccept").checked = !!s.accepting_orders; $("sOnline").checked = !!s.online_enabled; $("sCash").checked = !!s.cash_enabled;
+}
+$("saveBtn").addEventListener("click", async () => {
+  const m = $("saveMsg"); m.className = "msg"; m.textContent = "Saving...";
+  const r = await api("/rest/v1/settings?id=eq.1", {
+    method: "PATCH", headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      shop_name: $("sName").value.trim(), upi_id: $("sUpi").value.trim(),
+      rate_bw: parseInt($("sBw").value, 10) || 0, rate_color: parseInt($("sColor").value, 10) || 0,
+      notice: $("sNotice").value.trim(),
+      accepting_orders: $("sAccept").checked, online_enabled: $("sOnline").checked, cash_enabled: $("sCash").checked
+    })
+  });
+  m.className = "msg " + (r.ok ? "okc" : "err");
+  m.textContent = r.ok ? "Saved. Customers see the new prices now." : "Could not save. Try again.";
+});
+
+/* ---------- start ---------- */
+async function start() {
+  if (!(await ensureFresh())) { logout(); return; }
+  $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
+  loadSettings(); loadOrders();
+  clearInterval(timer); timer = setInterval(loadOrders, 15000);
+}
+if (session) start();
+</script>
+</body>
+</html>
