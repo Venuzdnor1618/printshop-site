@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Shop QR poster</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9edef; color: #15191c; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bar { max-width: 640px; margin: 0 auto; padding: 12px 16px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  .bar button { padding: 12px 18px; border: 0; border-radius: 10px; background: #0a6fb0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  .poster {
+    max-width: 640px; margin: 0 auto 24px; background: #fff; padding: 32px 24px 28px; text-align: center;
+    border: 1px solid #cdd4d8;
+  }
+  .shop { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
+  .tag { font-size: 1.1rem; color: #4b565d; margin: 4px 0 20px; }
+  .scan { font-size: 2.1rem; font-weight: 800; margin: 0 0 14px; color: #0a6fb0; }
+  #qr { display: inline-block; padding: 14px; border: 3px solid #15191c; border-radius: 12px; background: #fff; }
+  #qr img, #qr canvas { display: block; }
+  .steps { list-style: none; padding: 0; margin: 22px auto 0; max-width: 420px; text-align: left; font-size: 1.15rem; }
+  .steps li { padding: 8px 0 8px 40px; position: relative; border-top: 1px solid #e2e6e9; }
+  .steps li:first-child { border-top: 0; }
+  .steps b { position: absolute; left: 0; top: 7px; width: 28px; height: 28px; border-radius: 50%; background: #15191c; color: #fff; text-align: center; line-height: 28px; font-size: 0.95rem; }
+  .url { margin-top: 18px; font-size: 0.85rem; color: #4b565d; word-break: break-all; }
+  @media print {
+    body { background: #fff; }
+    .bar { display: none; }
+    .poster { border: 0; margin: 0 auto; max-width: none; padding-top: 24px; }
+    @page { size: A4; margin: 12mm; }
+  }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <span>Shop QR poster</span>
+    <button type="button" id="printBtn">Print / Save as PDF</button>
+  </div>
+
+  <div class="poster">
+    <h1 class="shop" id="shop"></h1>
+    <p class="tag">Print your documents without waiting</p>
+    <p class="scan">Scan to print</p>
+    <div id="qr"></div>
+    <ol class="steps">
+      <li><b>1</b>Scan this code with your phone camera</li>
+      <li><b>2</b>Upload your file and choose black &amp; white or colour</li>
+      <li><b>3</b>Pay online or at the counter, and we print it</li>
+    </ol>
+    <div class="url" id="url"></div>
+  </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* ===== EDIT THESE ===== */
+var SHOP_NAME = "Himanshu photo copy shop";
+var SITE_URL = "https://venuzdnor1618.github.io/printshop-site/";
+/* ====================== */
+
+document.getElementById("shop").textContent = SHOP_NAME;
+document.getElementById("url").textContent = SITE_URL;
+document.getElementById("printBtn").addEventListener("click", function () { window.print(); });
+
+try {
+  new QRCode(document.getElementById("qr"), {
+    text: SITE_URL,
+    width: 300,
+    height: 300,
+    colorDark: "#000000",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+} catch (e) {
+  document.getElementById("qr").textContent = "Could not draw the QR code. Check your internet and refresh.";
+}
+</script>
+</body>
+</html>
